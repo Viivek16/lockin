@@ -22,10 +22,6 @@ fn window_end_today(now: DateTime<Local>, end: &str) -> Option<DateTime<Local>> 
 }
 
 impl Grants {
-    pub fn new() -> Self {
-        Grants { until: HashMap::new() }
-    }
-
     /// Grant access to `app` until the end of the blocked window active at `now`.
     pub fn grant(&mut self, app: &AppLock, now: DateTime<Local>) {
         if let Some(r) = active_range(app, now) {
@@ -37,6 +33,11 @@ impl Grants {
 
     pub fn is_granted(&self, id: &str, now: DateTime<Local>) -> bool {
         self.until.get(id).map(|t| now < *t).unwrap_or(false)
+    }
+
+    /// Drop any grant for `id` (force the app to re-lock).
+    pub fn revoke(&mut self, id: &str) {
+        self.until.remove(id);
     }
 
     pub fn grants_path() -> PathBuf {
@@ -122,13 +123,13 @@ mod tests {
     #[test]
     fn matches_exe_case_insensitively() {
         let running = vec!["valorant-win64-shipping.exe".to_string(), "chrome.exe".to_string()];
-        let kill = apps_to_kill(&cfg(), &running, &Grants::new(), mon(14, 0));
+        let kill = apps_to_kill(&cfg(), &running, &Grants::default(), mon(14, 0));
         assert_eq!(kill, vec!["valorant-win64-shipping.exe".to_string()]);
     }
 
     #[test]
     fn granted_app_not_killed() {
-        let mut g = Grants::new();
+        let mut g = Grants::default();
         g.grant(&cfg().apps[0], mon(14, 0));
         let running = vec!["valorant-win64-shipping.exe".to_string()];
         let kill = apps_to_kill(&cfg(), &running, &g, mon(14, 1));
@@ -137,7 +138,7 @@ mod tests {
 
     #[test]
     fn grant_expires_at_window_end() {
-        let mut g = Grants::new();
+        let mut g = Grants::default();
         g.grant(&cfg().apps[0], mon(14, 0));
         assert!(g.is_granted("valorant", mon(14, 30)));
         assert!(!g.is_granted("valorant", mon(15, 0)));
@@ -147,14 +148,23 @@ mod tests {
     fn not_blocked_app_ignored() {
         let sat = Local.with_ymd_and_hms(2026, 12, 19, 10, 0, 0).unwrap(); // Saturday
         let running = vec!["valorant-win64-shipping.exe".to_string()];
-        let kill = apps_to_kill(&cfg(), &running, &Grants::new(), sat);
+        let kill = apps_to_kill(&cfg(), &running, &Grants::default(), sat);
         assert!(kill.is_empty());
+    }
+
+    #[test]
+    fn revoke_removes_grant() {
+        let mut g = Grants::default();
+        g.grant(&cfg().apps[0], mon(14, 0));
+        assert!(g.is_granted("valorant", mon(14, 30)));
+        g.revoke("valorant");
+        assert!(!g.is_granted("valorant", mon(14, 30)));
     }
 
     #[test]
     fn grants_persist_roundtrip() {
         let p = std::env::temp_dir().join(format!("lockin-grants-{}.json", std::process::id()));
-        let mut g = Grants::new();
+        let mut g = Grants::default();
         g.grant(&cfg().apps[0], mon(14, 0));
         g.save_at(&p).unwrap();
         let loaded = Grants::load_at(&p);
