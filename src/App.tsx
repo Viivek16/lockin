@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Config, getConfig } from "./lib/config";
+import { Config, getConfig, inTauri } from "./lib/config";
 import { Onboarding } from "./screens/Onboarding";
 import { Dashboard } from "./screens/Dashboard";
+import { UnlockOverlay } from "./screens/UnlockOverlay";
 
 const EMPTY: Config = {
   version: 1,
@@ -23,19 +24,37 @@ function App() {
     load();
   }, [load]);
 
+  let body;
   if (!config) {
-    return (
+    body = (
       <main className="flex min-h-screen items-center justify-center">
         <div className="animate-pulse text-white/40">Loading…</div>
       </main>
     );
+  } else if (!config.onboarded) {
+    body = <Onboarding onDone={load} />;
+  } else {
+    body = <Dashboard config={config} onChange={load} />;
   }
 
-  if (!config.onboarded) {
-    return <Onboarding onDone={load} />;
-  }
-
-  return <Dashboard config={config} onChange={load} />;
+  return (
+    <>
+      {body}
+      <UnlockOverlay />
+      {!inTauri() && (
+        <button
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("lockin-preview-unlock", { detail: "valorant" }),
+            )
+          }
+          className="fixed bottom-3 right-3 z-40 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/50 hover:bg-white/20"
+        >
+          Preview unlock
+        </button>
+      )}
+    </>
+  );
 }
 
 export default App;
