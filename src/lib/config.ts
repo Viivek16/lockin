@@ -1,0 +1,77 @@
+import { invoke } from "@tauri-apps/api/core";
+
+// Mirrors the Rust Config (serde field names are snake/lower-case).
+export type WallType = "password" | "riddle" | "trivia" | "math" | "minigame";
+
+export interface BlockedRange {
+  days: string[]; // "Mon".."Sun"
+  start: string; // "HH:MM"
+  end: string; // "HH:MM"
+}
+export interface AppLock {
+  id: string;
+  name: string;
+  exe: string;
+  reason: string;
+  blocked: BlockedRange[];
+}
+export interface Unlock {
+  wall: WallType;
+  password_hash: string | null;
+  math_difficulty: "easy" | "medium" | "hard" | null;
+}
+export interface Config {
+  version: number;
+  onboarded: boolean;
+  unlock: Unlock;
+  apps: AppLock[];
+}
+export interface ProcessInfo {
+  name: string;
+  exe: string;
+}
+
+export const inTauri = (): boolean =>
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export async function getConfig(): Promise<Config> {
+  return invoke<Config>("get_config");
+}
+export async function saveConfig(cfg: Config): Promise<void> {
+  await invoke("save_config", { cfg });
+}
+export async function grantUnlock(appId: string): Promise<void> {
+  await invoke("grant_unlock", { appId });
+}
+export async function lockNow(appId: string): Promise<void> {
+  await invoke("lock_now", { appId });
+}
+
+/** Running processes for the picker; a small mock when not inside Tauri (browser preview). */
+export async function listRunningProcesses(): Promise<ProcessInfo[]> {
+  if (!inTauri()) {
+    return [
+      "VALORANT-Win64-Shipping.exe",
+      "chrome.exe",
+      "Discord.exe",
+      "steam.exe",
+      "LeagueClient.exe",
+      "Spotify.exe",
+    ].map((n) => ({ name: n, exe: n }));
+  }
+  return invoke<ProcessInfo[]>("list_running_processes");
+}
+
+/** SHA-256 hex of a password, for storage + unlock comparison (both client-side). */
+export async function hashPassword(pw: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+export function slug(name: string): string {
+  return name.toLowerCase().replace(/\.exe$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
