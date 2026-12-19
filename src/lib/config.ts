@@ -75,3 +75,12 @@ export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 export function slug(name: string): string {
   return name.toLowerCase().replace(/\.exe$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
+
+/** Client-side mirror of the Rust is_blocked, for dashboard status. */
+export function isBlockedNow(app: AppLock, now = new Date()): boolean {
+  const day = DAYS[(now.getDay() + 6) % 7]; // getDay: 0=Sun
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return app.blocked.some(
+    (r) => r.days.includes(day) && r.start <= hhmm && hhmm < r.end,
+  );
+}
