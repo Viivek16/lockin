@@ -1,0 +1,17 @@
+# deps / build
+node_modules/
+dist/
+dist-ssr/
+src-tauri/target/
+
+# superpowers execution scratch
+.superpowers/
+
+# env / editor
+.env
+.env.*
+*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
