@@ -1,4 +1,4 @@
-use crate::config::AppLock;
+use crate::config::{AppLock, BlockedRange};
 use chrono::{DateTime, Datelike, Local, Weekday};
 
 fn weekday_abbr(w: Weekday) -> &'static str {
@@ -13,14 +13,19 @@ fn weekday_abbr(w: Weekday) -> &'static str {
     }
 }
 
-/// True iff `now` (local time) falls inside any of the app's blocked ranges:
-/// the weekday matches and `start <= HH:MM < end`. Depends only on `now`.
-pub fn is_blocked(app: &AppLock, now: DateTime<Local>) -> bool {
+/// The blocked range active at `now` (weekday matches and `start <= HH:MM < end`),
+/// if any. Depends only on `now`.
+pub fn active_range<'a>(app: &'a AppLock, now: DateTime<Local>) -> Option<&'a BlockedRange> {
     let day = weekday_abbr(now.weekday());
     let hhmm = now.format("%H:%M").to_string();
-    app.blocked.iter().any(|r| {
+    app.blocked.iter().find(|r| {
         r.days.iter().any(|d| d == day) && r.start.as_str() <= hhmm.as_str() && hhmm.as_str() < r.end.as_str()
     })
+}
+
+/// True iff `now` falls inside any blocked range.
+pub fn is_blocked(app: &AppLock, now: DateTime<Local>) -> bool {
+    active_range(app, now).is_some()
 }
 
 #[cfg(test)]

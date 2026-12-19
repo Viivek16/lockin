@@ -1,4 +1,5 @@
 mod config;
+mod guard;
 mod schedule;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
