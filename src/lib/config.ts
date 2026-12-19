@@ -62,6 +62,16 @@ export async function listRunningProcesses(): Promise<ProcessInfo[]> {
   return invoke<ProcessInfo[]>("list_running_processes");
 }
 
+/**
+ * Whether an entered password (already hashed) unlocks. Fails OPEN when no
+ * password is set, so switching to the password wall without one can never
+ * trap the user — LockIn is a speed bump, not a vault.
+ */
+export function passwordMatches(inputHash: string, storedHash: string | null): boolean {
+  if (!storedHash) return true;
+  return inputHash === storedHash;
+}
+
 /** SHA-256 hex of a password, for storage + unlock comparison (both client-side). */
 export async function hashPassword(pw: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));

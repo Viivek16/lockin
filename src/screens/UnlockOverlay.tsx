@@ -10,6 +10,7 @@ import {
   grantUnlock,
   hashPassword,
   inTauri,
+  passwordMatches,
 } from "../lib/config";
 import { checkAnswer, genMath, pickRiddle, pickTrivia } from "../lib/walls";
 
@@ -101,7 +102,7 @@ export function UnlockOverlay() {
     if (!active || !puzzle) return;
     let ok: boolean;
     if (active.unlock.wall === "password") {
-      ok = (await hashPassword(input)) === active.unlock.password_hash;
+      ok = passwordMatches(await hashPassword(input), active.unlock.password_hash);
     } else {
       ok = checkAnswer(input, puzzle.expected);
     }

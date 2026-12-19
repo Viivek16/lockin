@@ -7,7 +7,9 @@ import {
   Config,
   DAYS,
   ProcessInfo,
+  Unlock,
   WallType,
+  hashPassword,
   isBlockedNow,
   listRunningProcesses,
   lockNow,
@@ -19,9 +21,11 @@ const WALLS: WallType[] = ["password", "riddle", "trivia", "math", "minigame"];
 
 export function Dashboard({ config, onChange }: { config: Config; onChange: () => void }) {
   const [apps, setApps] = useState<AppLock[]>(config.apps);
-  const [wall, setWall] = useState<WallType>(config.unlock.wall);
+  const [unlock, setUnlock] = useState<Unlock>(config.unlock);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [pwPrompt, setPwPrompt] = useState(false);
+  const [pwInput, setPwInput] = useState("");
   const [, tick] = useState(0);
 
   // refresh status badges each minute
@@ -30,18 +34,32 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
     return () => clearInterval(t);
   }, []);
 
-  const persist = async (nextApps: AppLock[], nextWall: WallType) => {
+  const persist = async (nextApps: AppLock[], nextUnlock: Unlock) => {
     setApps(nextApps);
-    setWall(nextWall);
-    await saveConfig({ ...config, apps: nextApps, unlock: { ...config.unlock, wall: nextWall } }).catch(
-      () => {},
-    );
+    setUnlock(nextUnlock);
+    await saveConfig({ ...config, apps: nextApps, unlock: nextUnlock }).catch(() => {});
     onChange();
   };
 
+  const pickWall = async (w: WallType) => {
+    // Switching to the password wall must capture a password, or the user
+    // could lock themselves out (overlay has no hash to match).
+    if (w === "password" && !unlock.password_hash) {
+      setPwPrompt(true);
+      return;
+    }
+    persist(apps, { ...unlock, wall: w });
+  };
+  const savePassword = async () => {
+    if (!pwInput) return;
+    await persist(apps, { ...unlock, wall: "password", password_hash: await hashPassword(pwInput) });
+    setPwInput("");
+    setPwPrompt(false);
+  };
+
   const updateApp = (id: string, patch: Partial<AppLock>) =>
-    persist(apps.map((a) => (a.id === id ? { ...a, ...patch } : a)), wall);
-  const removeApp = (id: string) => persist(apps.filter((a) => a.id !== id), wall);
+    persist(apps.map((a) => (a.id === id ? { ...a, ...patch } : a)), unlock);
+  const removeApp = (id: string) => persist(apps.filter((a) => a.id !== id), unlock);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 p-6">
@@ -61,19 +79,44 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
       </div>
 
       {/* wall selector */}
-      <Glass className="flex flex-wrap items-center gap-2 p-4" static>
-        <span className="mr-1 text-sm text-white/55">Lock wall:</span>
-        {WALLS.map((w) => (
-          <button
-            key={w}
-            onClick={() => persist(apps, w)}
-            className={`rounded-full px-3 py-1 text-xs capitalize transition ${
-              wall === w ? "bg-violet-500/30 text-white" : "bg-white/5 text-white/50 hover:bg-white/10"
-            }`}
-          >
-            {w}
-          </button>
-        ))}
+      <Glass className="flex flex-col gap-3 p-4" static>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-sm text-white/55">Lock wall:</span>
+          {WALLS.map((w) => (
+            <button
+              key={w}
+              onClick={() => pickWall(w)}
+              className={`rounded-full px-3 py-1 text-xs capitalize transition ${
+                unlock.wall === w ? "bg-violet-500/30 text-white" : "bg-white/5 text-white/50 hover:bg-white/10"
+              }`}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+        {pwPrompt && (
+          <div className="flex items-center gap-2">
+            <input
+              type="password"
+              autoFocus
+              value={pwInput}
+              onChange={(e) => setPwInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && savePassword()}
+              placeholder="Set an unlock password"
+              className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-violet-400/60"
+            />
+            <button
+              onClick={savePassword}
+              disabled={!pwInput}
+              className="rounded-xl bg-violet-500/80 px-4 py-2 text-sm disabled:opacity-40"
+            >
+              Save
+            </button>
+            <button onClick={() => { setPwPrompt(false); setPwInput(""); }} className="text-xs text-white/50 hover:text-white">
+              Cancel
+            </button>
+          </div>
+        )}
       </Glass>
 
       <AnimatePresence>
@@ -83,7 +126,7 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
             onCancel={() => setAdding(false)}
             onAdd={(a) => {
               setAdding(false);
-              persist([...apps, a], wall);
+              persist([...apps, a], unlock);
             }}
           />
         )}
