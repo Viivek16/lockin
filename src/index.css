@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens — change the look here, not in 25 component class names.
+ * Tailwind v4 maps rounded-* and the violet-* utilities to these vars, so
+ * tightening the radius scale or retinting the accent is a single edit.
+ * ponytail: token override instead of per-component edits.
+ */
+@theme {
+  /* Apple-ish radii: subtle, not pill-round (full stays full for chips) */
+  --radius-lg: 0.4375rem; /* 7px  */
+  --radius-xl: 0.5rem;    /* 8px  */
+  --radius-2xl: 0.625rem; /* 10px */
+  --radius-3xl: 0.875rem; /* 14px */
+
+  /* Accent: refined jade — premium, not the AI-slop violet/blue.
+     500 is deep enough that white button text clears AA-large contrast. */
+  --color-violet-400: #2dd4a7; /* bright jade — borders, focus rings, small accents */
+  --color-violet-500: #0f766e; /* deep teal-jade — solid fills with white text */
+  --color-violet-600: #115e59; /* deeper — hover/pressed */
+}
+
 :root {
   color-scheme: dark;
 }
@@ -13,47 +33,52 @@ body,
 }
 
 body {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /* native system stack: SF on macOS, Segoe on Windows (WebView2) — premium, zero bundle */
+  font-family: -apple-system, "SF Pro Text", "Segoe UI Variable", "Segoe UI",
+    Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.011em;
   overflow: hidden;
-  color: #f4f4f8;
-  /* deep animated gradient backdrop the glass floats on */
-  background: linear-gradient(135deg, #0b0b1f 0%, #1a0b2e 45%, #0c1230 100%);
+  color: #ededf2;
+  /* deep graphite backdrop the glass floats on */
+  background: linear-gradient(165deg, #0a0b0d 0%, #0d0f12 52%, #090a0b 100%);
 }
 
-/* soft drifting colour orbs behind the glass */
+/* restrained, desaturated glows — depth without the rainbow */
 #root::before,
 #root::after {
   content: "";
   position: fixed;
   z-index: -1;
-  width: 48rem;
-  height: 48rem;
+  width: 46rem;
+  height: 46rem;
   border-radius: 9999px;
-  filter: blur(90px);
-  opacity: 0.55;
+  filter: blur(100px);
   pointer-events: none;
 }
 #root::before {
-  background: radial-gradient(circle, #7c3aed 0%, transparent 70%);
-  top: -12rem;
-  left: -10rem;
-  animation: drift1 18s ease-in-out infinite alternate;
+  /* faint jade, tying the atmosphere to the accent */
+  background: radial-gradient(circle, rgba(45, 212, 167, 0.1) 0%, transparent 70%);
+  top: -14rem;
+  left: -12rem;
+  animation: drift1 20s ease-in-out infinite alternate;
 }
 #root::after {
-  background: radial-gradient(circle, #2563eb 0%, transparent 70%);
-  bottom: -14rem;
-  right: -12rem;
-  animation: drift2 22s ease-in-out infinite alternate;
+  /* cool graphite highlight */
+  background: radial-gradient(circle, rgba(150, 162, 178, 0.09) 0%, transparent 70%);
+  bottom: -15rem;
+  right: -13rem;
+  animation: drift2 24s ease-in-out infinite alternate;
 }
 
 @keyframes drift1 {
   from { transform: translate(0, 0); }
-  to { transform: translate(6rem, 4rem); }
+  to { transform: translate(5rem, 3rem); }
 }
 @keyframes drift2 {
   from { transform: translate(0, 0); }
-  to { transform: translate(-5rem, -3rem); }
+  to { transform: translate(-4rem, -2rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
