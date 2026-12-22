@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Glass } from "../components/Glass";
 import { fadeUp, stagger } from "../lib/motion";
+import { WALL_ICON } from "../components/icons";
 import {
   AppLock,
   Config,
@@ -21,12 +22,12 @@ interface Draft {
   reason: string;
 }
 
-const WALLS: { id: WallType; label: string; blurb: string; emoji: string }[] = [
-  { id: "password", label: "Password", emoji: "🔑", blurb: "A secret only you set." },
-  { id: "riddle", label: "Riddle", emoji: "🧩", blurb: "Solve a random riddle." },
-  { id: "trivia", label: "Trivia", emoji: "🧠", blurb: "Answer a question right." },
-  { id: "math", label: "Math", emoji: "➗", blurb: "For the number nerds." },
-  { id: "minigame", label: "Mini-game", emoji: "🎮", blurb: "Beat a tiny puzzle." },
+const WALLS: { id: WallType; label: string; blurb: string }[] = [
+  { id: "password", label: "Password", blurb: "A secret only you set." },
+  { id: "riddle", label: "Riddle", blurb: "Solve a random riddle." },
+  { id: "trivia", label: "Trivia", blurb: "Answer a question right." },
+  { id: "math", label: "Math", blurb: "For the number nerds." },
+  { id: "minigame", label: "Mini-game", blurb: "Beat a tiny puzzle." },
 ];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
@@ -83,6 +84,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     const cfg: Config = {
       version: 1,
       onboarded: true,
+      started: Date.now(),
       unlock: {
         wall,
         password_hash: wall === "password" ? await hashPassword(password) : null,
@@ -207,21 +209,24 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   <h2 className="mb-1 text-2xl font-semibold">Pick your lock wall</h2>
                   <p className="mb-4 text-sm text-white/55">What stands between you and the app.</p>
                   <div className="grid grid-cols-2 gap-2">
-                    {WALLS.map((w) => (
-                      <button
-                        key={w.id}
-                        onClick={() => setWall(w.id)}
-                        className={`rounded-2xl border p-3 text-left transition ${
-                          wall === w.id
-                            ? "border-violet-400/70 bg-violet-500/20"
-                            : "border-white/10 bg-white/5 hover:bg-white/10"
-                        }`}
-                      >
-                        <div className="text-xl">{w.emoji}</div>
-                        <div className="text-sm font-medium">{w.label}</div>
-                        <div className="text-[11px] text-white/45">{w.blurb}</div>
-                      </button>
-                    ))}
+                    {WALLS.map((w) => {
+                      const Icon = WALL_ICON[w.id];
+                      return (
+                        <button
+                          key={w.id}
+                          onClick={() => setWall(w.id)}
+                          className={`rounded-lg border p-3 text-left transition ${
+                            wall === w.id
+                              ? "border-violet-400/70 bg-violet-500/20"
+                              : "border-white/10 bg-white/5 hover:bg-white/10"
+                          }`}
+                        >
+                          <Icon className="mb-1.5 text-violet-300" size={22} />
+                          <div className="text-sm font-medium">{w.label}</div>
+                          <div className="text-[11px] text-white/45">{w.blurb}</div>
+                        </button>
+                      );
+                    })}
                   </div>
                   {wall === "password" && (
                     <div className="mt-4 grid gap-2">
@@ -275,7 +280,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                       <button
                         key={d}
                         onClick={() => toggleDay(d)}
-                        className={`rounded-full px-3 py-1.5 text-xs transition ${
+                        className={`rounded-md px-3 py-1.5 text-xs transition ${
                           days.includes(d)
                             ? "bg-violet-500/30 text-white"
                             : "bg-white/5 text-white/45 hover:bg-white/10"
@@ -339,7 +344,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               onClick={finish}
               className="rounded-xl bg-violet-500/80 px-6 py-2 text-sm font-medium transition enabled:hover:bg-violet-500 disabled:opacity-40"
             >
-              {saving ? "Saving…" : "Lock in 🔒"}
+              {saving ? "Saving…" : "Lock in"}
             </button>
           )}
         </div>

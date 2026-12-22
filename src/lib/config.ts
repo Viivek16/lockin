@@ -25,10 +25,15 @@ export interface Config {
   onboarded: boolean;
   unlock: Unlock;
   apps: AppLock[];
+  started?: number | null; // epoch ms tracking began — anchors the streak
 }
 export interface ProcessInfo {
   name: string;
   exe: string;
+}
+export interface UnlockEvent {
+  app_id: string;
+  ts: number; // epoch ms
 }
 
 export const inTauri = (): boolean =>
@@ -45,6 +50,21 @@ export async function grantUnlock(appId: string): Promise<void> {
 }
 export async function lockNow(appId: string): Promise<void> {
   await invoke("lock_now", { appId });
+}
+export async function getHistory(): Promise<UnlockEvent[]> {
+  if (!inTauri()) return [];
+  return invoke<UnlockEvent[]>("get_history");
+}
+export async function claimReward(minutes: number): Promise<void> {
+  await invoke("claim_reward", { minutes });
+}
+export async function pendingLock(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke<string | null>("pending_lock");
+}
+export async function dismissOverlay(): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("dismiss_overlay");
 }
 
 /** Running processes for the picker; a small mock when not inside Tauri (browser preview). */

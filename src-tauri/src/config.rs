@@ -46,6 +46,9 @@ pub struct Config {
     pub unlock: Unlock,
     #[serde(default)]
     pub apps: Vec<AppLock>,
+    /// epoch ms when tracking began (onboarding) — anchors the focus streak.
+    #[serde(default)]
+    pub started: Option<i64>,
 }
 
 fn default_version() -> u32 {
@@ -59,6 +62,7 @@ impl Default for Config {
             onboarded: false,
             unlock: Unlock::default(),
             apps: Vec::new(),
+            started: None,
         }
     }
 }
@@ -129,6 +133,7 @@ mod tests {
                     end: "15:00".into(),
                 }],
             }],
+            started: None,
         }
     }
 

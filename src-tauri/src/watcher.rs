@@ -5,12 +5,24 @@ use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Duration;
 use sysinfo::{ProcessesToUpdate, System};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
+};
 
 #[derive(Serialize)]
 pub struct ProcessInfo {
     pub name: String,
     pub exe: String,
+}
+
+/// App id of the lock that triggered the overlay, so the overlay window can paint
+/// it on first mount (before the `lock-triggered` event lands).
+#[derive(Default)]
+pub struct PendingLock(pub Mutex<Option<String>>);
+
+#[tauri::command]
+pub fn pending_lock(state: State<'_, PendingLock>) -> Option<String> {
+    state.0.lock().ok().and_then(|g| g.clone())
 }
 
 /// Unique running process names, for the onboarding app picker.
@@ -33,7 +45,7 @@ pub fn list_running_processes() -> Vec<ProcessInfo> {
     out
 }
 
-/// Grant access to a locked app after the user passes its wall.
+/// Grant access to a locked app after the user passes its wall. Records the unlock.
 #[tauri::command]
 pub fn grant_unlock(app_id: String, grants: State<'_, Mutex<Grants>>) -> Result<(), String> {
     let cfg = config::load_config();
@@ -41,6 +53,7 @@ pub fn grant_unlock(app_id: String, grants: State<'_, Mutex<Grants>>) -> Result<
     let mut g = grants.lock().map_err(|e| e.to_string())?;
     if let Some(app) = cfg.apps.iter().find(|a| a.id == app_id) {
         g.grant(app, now);
+        crate::history::record(&app_id);
     }
     g.save()
 }
@@ -53,8 +66,70 @@ pub fn lock_now(app_id: String, grants: State<'_, Mutex<Grants>>) -> Result<(), 
     g.save()
 }
 
+/// Streak reward: grant every locked app a fixed early-release window. Not an unlock,
+/// so it never breaks the streak.
+#[tauri::command]
+pub fn claim_reward(minutes: i64, grants: State<'_, Mutex<Grants>>) -> Result<(), String> {
+    let cfg = config::load_config();
+    let now = Local::now();
+    let mut g = grants.lock().map_err(|e| e.to_string())?;
+    for app in &cfg.apps {
+        g.grant_for(&app.id, now, minutes);
+    }
+    g.save()
+}
+
+/// Hide the drop-down overlay window.
+#[tauri::command]
+pub fn dismiss_overlay(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("overlay") {
+        let _ = w.hide();
+    }
+}
+
+/// Show (creating if needed) the top-center, always-on-top drop-down window.
+pub fn show_overlay(app: &AppHandle, app_id: &str) {
+    if let Some(state) = app.try_state::<PendingLock>() {
+        if let Ok(mut p) = state.0.lock() {
+            *p = Some(app_id.to_string());
+        }
+    }
+    let win = match app.get_webview_window("overlay") {
+        Some(w) => w,
+        None => match WebviewWindowBuilder::new(
+            app,
+            "overlay",
+            WebviewUrl::App("index.html".into()),
+        )
+        .title("LockIn")
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .inner_size(560.0, 520.0)
+        .visible(false)
+        .build()
+        {
+            Ok(w) => w,
+            Err(_) => return,
+        },
+    };
+    // anchor to the top-center of the primary monitor
+    if let Ok(Some(mon)) = win.primary_monitor() {
+        let sz = mon.size();
+        let w = 560.0 * mon.scale_factor();
+        let x = (((sz.width as f64) - w) / 2.0).max(0.0);
+        let _ = win.set_position(PhysicalPosition::new(x, 0.0));
+    }
+    let _ = win.show();
+    let _ = win.set_focus();
+    let _ = win.emit("lock-triggered", app_id);
+}
+
 /// Background loop: every ~2s, close any locked app running inside its blocked
-/// window without a current grant, and notify the UI to show the unlock overlay.
+/// window without a current grant, and drop the overlay down to challenge the user.
 pub fn spawn_watcher(app: &AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
@@ -86,13 +161,13 @@ pub fn spawn_watcher(app: &AppHandle) {
                     p.kill();
                 }
             }
-            // Notify the UI about the first triggered app (one overlay at a time).
+            // Drop the overlay for the first triggered app (one at a time).
             if let Some(app_cfg) = cfg
                 .apps
                 .iter()
                 .find(|a| kill.iter().any(|k| k.eq_ignore_ascii_case(&a.exe)))
             {
-                let _ = handle.emit("locked-app-triggered", &app_cfg.id);
+                show_overlay(&handle, &app_cfg.id);
             }
         }
     });

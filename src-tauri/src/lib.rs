@@ -1,5 +1,6 @@
 mod config;
 mod guard;
+mod history;
 mod schedule;
 mod watcher;
 
@@ -27,12 +28,17 @@ pub fn run() {
             Some(vec![]),
         ))
         .manage(Mutex::new(guard::Grants::load()))
+        .manage(watcher::PendingLock::default())
         .invoke_handler(tauri::generate_handler![
             config::get_config,
             config::save_config,
+            history::get_history,
             watcher::list_running_processes,
             watcher::grant_unlock,
-            watcher::lock_now
+            watcher::lock_now,
+            watcher::claim_reward,
+            watcher::pending_lock,
+            watcher::dismiss_overlay
         ])
         .setup(|app| {
             // launch at login so the watcher is always running

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Glass } from "../components/Glass";
+import { IconFlame, IconGift } from "../components/icons";
 import { fadeUp } from "../lib/motion";
+import { focusStreak, streakReward } from "../lib/friction";
 import {
   AppLock,
   Config,
@@ -9,6 +11,8 @@ import {
   ProcessInfo,
   Unlock,
   WallType,
+  claimReward,
+  getHistory,
   hashPassword,
   isBlockedNow,
   listRunningProcesses,
@@ -78,6 +82,8 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
         </button>
       </div>
 
+      <StreakCard apps={apps} started={config.started ?? 0} />
+
       {/* wall selector */}
       <Glass className="flex flex-col gap-3 p-4" static>
         <div className="flex flex-wrap items-center gap-2">
@@ -86,7 +92,7 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
             <button
               key={w}
               onClick={() => pickWall(w)}
-              className={`rounded-full px-3 py-1 text-xs capitalize transition ${
+              className={`rounded-md px-3 py-1 text-xs capitalize transition ${
                 unlock.wall === w ? "bg-violet-500/30 text-white" : "bg-white/5 text-white/50 hover:bg-white/10"
               }`}
             >
@@ -143,7 +149,7 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{app.name}</span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] ${
+                      className={`rounded-md px-2 py-0.5 text-[10px] ${
                         blocked ? "bg-rose-500/25 text-rose-200" : "bg-emerald-500/20 text-emerald-200"
                       }`}
                     >
@@ -206,6 +212,61 @@ export function Dashboard({ config, onChange }: { config: Config; onChange: () =
   );
 }
 
+/** Focus streak + earned early-release reward. */
+function StreakCard({ apps, started }: { apps: AppLock[]; started: number }) {
+  const [streak, setStreak] = useState(0);
+  const [reward, setReward] = useState<{ minutes: number } | null>(null);
+  const [claimed, setClaimed] = useState(false);
+
+  useEffect(() => {
+    getHistory()
+      .then((h) => {
+        const anchor = started || (h.length ? Math.min(...h.map((e) => e.ts)) : Date.now());
+        const s = focusStreak(h, apps, new Date(), anchor);
+        setStreak(s);
+        setReward(streakReward(s));
+      })
+      .catch(() => {});
+  }, [apps, started]);
+
+  const today = new Date().toDateString();
+  // ponytail: localStorage guards one claim/day; no backend field, resets if data cleared
+  const alreadyClaimed = claimed || localStorage.getItem("lockin-reward-day") === today;
+
+  const claim = async () => {
+    if (!reward) return;
+    await claimReward(reward.minutes).catch(() => {});
+    localStorage.setItem("lockin-reward-day", today);
+    setClaimed(true);
+  };
+
+  if (streak < 1) return null;
+  return (
+    <Glass static className="flex items-center justify-between gap-3 p-4">
+      <div className="flex items-center gap-3">
+        <IconFlame className="text-amber-300" size={22} />
+        <div>
+          <p className="text-sm font-medium">{streak}-day focus streak</p>
+          <p className="text-xs text-white/50">
+            You're going {streak} day{streak === 1 ? "" : "s"} strong without breaking it.
+          </p>
+        </div>
+      </div>
+      {reward && !alreadyClaimed && (
+        <button
+          onClick={claim}
+          className="flex shrink-0 items-center gap-1.5 rounded-md bg-amber-500/20 px-3 py-1.5 text-xs text-amber-100 transition hover:bg-amber-500/30"
+        >
+          <IconGift size={15} /> Claim {reward.minutes}-min treat
+        </button>
+      )}
+      {reward && alreadyClaimed && (
+        <span className="shrink-0 text-xs text-white/40">Treat claimed today</span>
+      )}
+    </Glass>
+  );
+}
+
 function ScheduleEditor({
   app,
   onChange,
@@ -239,7 +300,7 @@ function ScheduleEditor({
                   : [...range.days, d],
               })
             }
-            className={`rounded-full px-2.5 py-1 text-xs transition ${
+            className={`rounded-md px-2.5 py-1 text-xs transition ${
               range.days.includes(d) ? "bg-violet-500/30" : "bg-white/5 text-white/45 hover:bg-white/10"
             }`}
           >

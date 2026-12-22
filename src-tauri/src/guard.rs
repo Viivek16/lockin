@@ -1,6 +1,6 @@
 use crate::config::{AppLock, Config};
 use crate::schedule::{active_range, is_blocked};
-use chrono::{DateTime, Local, Timelike};
+use chrono::{DateTime, Duration, Local, Timelike};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -29,6 +29,11 @@ impl Grants {
                 self.until.insert(app.id.clone(), end);
             }
         }
+    }
+
+    /// Grant access for a fixed number of minutes from `now` (streak reward / early release).
+    pub fn grant_for(&mut self, id: &str, now: DateTime<Local>, minutes: i64) {
+        self.until.insert(id.to_string(), now + Duration::minutes(minutes));
     }
 
     pub fn is_granted(&self, id: &str, now: DateTime<Local>) -> bool {
@@ -113,6 +118,7 @@ mod tests {
                     end: "15:00".into(),
                 }],
             }],
+            started: None,
         }
     }
 

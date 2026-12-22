@@ -7,11 +7,12 @@
  * ponytail: token override instead of per-component edits.
  */
 @theme {
-  /* Apple-ish radii: subtle, not pill-round (full stays full for chips) */
-  --radius-lg: 0.4375rem; /* 7px  */
-  --radius-xl: 0.5rem;    /* 8px  */
-  --radius-2xl: 0.625rem; /* 10px */
-  --radius-3xl: 0.875rem; /* 14px */
+  /* Crisp, restrained radii — tighter than Apple default, less bubbly */
+  --radius-md: 0.3125rem; /* 5px */
+  --radius-lg: 0.375rem;  /* 6px */
+  --radius-xl: 0.4375rem; /* 7px */
+  --radius-2xl: 0.5rem;   /* 8px */
+  --radius-3xl: 0.625rem; /* 10px */
 
   /* Accent: refined jade — premium, not the AI-slop violet/blue.
      500 is deep enough that white button text clears AA-large contrast. */
@@ -22,6 +23,18 @@
 
 :root {
   color-scheme: dark;
+}
+
+/* Overlay window is a transparent panel floating at the top of the screen —
+   no graphite background, no ambient orbs; the sheet draws its own surface. */
+.overlay-window,
+.overlay-window body,
+.overlay-window #root {
+  background: transparent !important;
+}
+.overlay-window #root::before,
+.overlay-window #root::after {
+  display: none !important;
 }
 
 html,
