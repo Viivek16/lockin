@@ -67,19 +67,21 @@ export async function dismissOverlay(): Promise<void> {
   await invoke("dismiss_overlay");
 }
 
-/** Running processes for the picker; a small mock when not inside Tauri (browser preview). */
-export async function listRunningProcesses(): Promise<ProcessInfo[]> {
+/** Installed + running apps for the picker; a mock when not inside Tauri (browser preview). */
+export async function listApps(): Promise<ProcessInfo[]> {
   if (!inTauri()) {
     return [
-      "VALORANT-Win64-Shipping.exe",
-      "chrome.exe",
-      "Discord.exe",
-      "steam.exe",
-      "LeagueClient.exe",
-      "Spotify.exe",
-    ].map((n) => ({ name: n, exe: n }));
+      ["Valorant", "VALORANT-Win64-Shipping.exe"],
+      ["Google Chrome", "chrome.exe"],
+      ["Discord", "Discord.exe"],
+      ["Steam", "steam.exe"],
+      ["Telegram", "Telegram.exe"],
+      ["League of Legends", "LeagueClient.exe"],
+      ["Spotify", "Spotify.exe"],
+      ["Teams", "Teams.exe"],
+    ].map(([name, exe]) => ({ name, exe }));
   }
-  return invoke<ProcessInfo[]>("list_running_processes");
+  return invoke<ProcessInfo[]>("list_apps");
 }
 
 /**

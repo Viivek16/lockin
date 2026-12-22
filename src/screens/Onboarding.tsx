@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Glass } from "../components/Glass";
-import { fadeUp, stagger } from "../lib/motion";
+import { AppPicker } from "../components/AppPicker";
+import { TimeField } from "../components/TimeField";
+import { fadeUp } from "../lib/motion";
 import { WALL_ICON } from "../components/icons";
 import {
   AppLock,
   Config,
   DAYS,
-  ProcessInfo,
   WallType,
   hashPassword,
-  listRunningProcesses,
   saveConfig,
   slug,
 } from "../lib/config";
@@ -32,8 +32,6 @@ const WALLS: { id: WallType; label: string; blurb: string }[] = [
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
-  const [procs, setProcs] = useState<ProcessInfo[]>([]);
-  const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Draft[]>([]);
   const [wall, setWall] = useState<WallType>("riddle");
   const [password, setPassword] = useState("");
@@ -43,19 +41,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [start, setStart] = useState("00:00");
   const [end, setEnd] = useState("15:00");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    listRunningProcesses().then(setProcs).catch(() => setProcs([]));
-  }, []);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const seen = new Set(picked.map((p) => p.exe.toLowerCase()));
-    return procs
-      .filter((p) => !seen.has(p.exe.toLowerCase()))
-      .filter((p) => (q ? p.name.toLowerCase().includes(q) : true))
-      .slice(0, 40);
-  }, [procs, query, picked]);
 
   const addApp = (exe: string, name?: string) => {
     const nm = (name ?? exe).replace(/\.exe$/i, "");
@@ -167,24 +152,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <div>
                   <h2 className="mb-1 text-2xl font-semibold">What's stealing your focus?</h2>
                   <p className="mb-4 text-sm text-white/55">Pick the apps and games to lock.</p>
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter") return;
-                      if (query.trim() && filtered[0]) addApp(filtered[0].exe, filtered[0].name);
-                      else goNext();
-                    }}
-                    placeholder="Search your running apps…"
-                    className="mb-3 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-400/60"
-                  />
                   {picked.length > 0 && (
                     <div className="mb-3 flex flex-wrap gap-2">
                       {picked.map((p) => (
                         <button
                           key={p.id}
                           onClick={() => removeApp(p.id)}
-                          className="group flex items-center gap-1 rounded-full bg-violet-500/25 px-3 py-1 text-xs"
+                          className="group flex items-center gap-1 rounded-md bg-violet-500/25 px-3 py-1 text-xs"
                         >
                           {p.name}
                           <span className="text-white/50 group-hover:text-white">✕</span>
@@ -192,26 +166,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                       ))}
                     </div>
                   )}
-                  <motion.ul variants={stagger} animate="animate" className="max-h-44 overflow-y-auto pr-1">
-                    {filtered.map((p) => (
-                      <li key={p.exe}>
-                        <button
-                          onClick={() => addApp(p.exe, p.name)}
-                          className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
-                        >
-                          <span className="truncate">{p.name}</span>
-                          <span className="text-white/40">+</span>
-                        </button>
-                      </li>
-                    ))}
-                    {filtered.length === 0 && (
-                      <li className="px-3 py-2 text-sm text-white/40">
-                        {query
-                          ? `No running app matches “${query}”. Open the app, then it'll show up here.`
-                          : "No running apps found."}
-                      </li>
-                    )}
-                  </motion.ul>
+                  <AppPicker
+                    exclude={(exe) => picked.some((p) => p.exe.toLowerCase() === exe.toLowerCase())}
+                    onPick={(p) => addApp(p.exe, p.name)}
+                    onEnterEmpty={goNext}
+                    autoFocus
+                  />
                 </div>
               )}
 
@@ -326,20 +286,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   </div>
                   <div className="flex items-center gap-3">
                     <label className="text-sm text-white/60">Locked from</label>
-                    <input
-                      type="time"
-                      value={start}
-                      onChange={(e) => setStart(e.target.value)}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-violet-400/60"
-                    />
+                    <TimeField value={start} onChange={setStart} />
                     <label className="text-sm text-white/60">to</label>
-                    <input
-                      type="time"
-                      value={end}
-                      onChange={(e) => setEnd(e.target.value)}
-                      onKeyDown={enterNext}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-violet-400/60"
-                    />
+                    <TimeField value={end} onChange={setEnd} />
                   </div>
                   {start >= end && (
                     <span className="mt-2 block text-xs text-rose-300">

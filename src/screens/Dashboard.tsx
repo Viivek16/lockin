@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Glass } from "../components/Glass";
+import { AppPicker } from "../components/AppPicker";
+import { TimeField } from "../components/TimeField";
 import { IconFlame, IconGift } from "../components/icons";
 import { fadeUp } from "../lib/motion";
 import { focusStreak, streakReward } from "../lib/friction";
@@ -8,14 +10,12 @@ import {
   AppLock,
   Config,
   DAYS,
-  ProcessInfo,
   Unlock,
   WallType,
   claimReward,
   getHistory,
   hashPassword,
   isBlockedNow,
-  listRunningProcesses,
   lockNow,
   saveConfig,
   slug,
@@ -310,19 +310,9 @@ function ScheduleEditor({
       </div>
       <div className="flex items-center gap-2 text-sm">
         <span className="text-white/55">from</span>
-        <input
-          type="time"
-          value={range.start}
-          onChange={(e) => setRange({ start: e.target.value })}
-          className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 outline-none focus:border-violet-400/60"
-        />
+        <TimeField value={range.start} onChange={(v) => setRange({ start: v })} />
         <span className="text-white/55">to</span>
-        <input
-          type="time"
-          value={range.end}
-          onChange={(e) => setRange({ end: e.target.value })}
-          className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 outline-none focus:border-violet-400/60"
-        />
+        <TimeField value={range.end} onChange={(v) => setRange({ end: v })} />
       </div>
     </div>
   );
@@ -337,21 +327,7 @@ function AddApp({
   onAdd: (a: AppLock) => void;
   onCancel: () => void;
 }) {
-  const [procs, setProcs] = useState<ProcessInfo[]>([]);
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    listRunningProcesses().then(setProcs).catch(() => setProcs([]));
-  }, []);
-
   const have = new Set(existing.map((a) => a.id));
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return procs
-      .filter((p) => !have.has(slug(p.exe)))
-      .filter((p) => (q ? p.name.toLowerCase().includes(q) : true))
-      .slice(0, 25);
-  }, [procs, query, existing]);
-
   const add = (exe: string, name?: string) => {
     const nm = (name ?? exe).replace(/\.exe$/i, "");
     onAdd({
@@ -372,32 +348,7 @@ function AddApp({
             Cancel
           </button>
         </div>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search your running apps…"
-          className="mb-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-violet-400/60"
-        />
-        <ul className="max-h-40 overflow-y-auto pr-1">
-          {filtered.map((p) => (
-            <li key={p.exe}>
-              <button
-                onClick={() => add(p.exe, p.name)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
-              >
-                <span className="truncate">{p.name}</span>
-                <span className="text-white/40">+</span>
-              </button>
-            </li>
-          ))}
-          {filtered.length === 0 && (
-            <li className="px-3 py-2 text-sm text-white/40">
-              {query
-                ? `No running app matches “${query}”. Open the app, then it'll show up here.`
-                : "No running apps found."}
-            </li>
-          )}
-        </ul>
+        <AppPicker exclude={(exe) => have.has(slug(exe))} onPick={(p) => add(p.exe, p.name)} autoFocus />
       </Glass>
     </motion.div>
   );

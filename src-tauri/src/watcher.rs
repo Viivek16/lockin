@@ -6,7 +6,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 use sysinfo::{ProcessesToUpdate, System};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl,
+    WebviewWindowBuilder,
 };
 
 #[derive(Serialize)]
@@ -25,13 +26,19 @@ pub fn pending_lock(state: State<'_, PendingLock>) -> Option<String> {
     state.0.lock().ok().and_then(|g| g.clone())
 }
 
-/// Unique running process names, for the onboarding app picker.
+/// Apps the user can lock: installed apps (Start Menu shortcuts, friendly names)
+/// merged with currently-running processes, deduped by exe.
 #[tauri::command]
-pub fn list_running_processes() -> Vec<ProcessInfo> {
-    let mut sys = System::new();
-    sys.refresh_processes(ProcessesToUpdate::All, true);
+pub fn list_apps() -> Vec<ProcessInfo> {
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
+    for (name, exe) in crate::installed::list_installed() {
+        if seen.insert(exe.to_lowercase()) {
+            out.push(ProcessInfo { name, exe });
+        }
+    }
+    let mut sys = System::new();
+    sys.refresh_processes(ProcessesToUpdate::All, true);
     for p in sys.processes().values() {
         let name = p.name().to_string_lossy().to_string();
         if name.is_empty() {
@@ -108,7 +115,7 @@ pub fn show_overlay(app: &AppHandle, app_id: &str) {
         .skip_taskbar(true)
         .resizable(false)
         .shadow(false)
-        .inner_size(560.0, 520.0)
+        .inner_size(800.0, 600.0)
         .visible(false)
         .build()
         {
@@ -116,12 +123,11 @@ pub fn show_overlay(app: &AppHandle, app_id: &str) {
             Err(_) => return,
         },
     };
-    // anchor to the top-center of the primary monitor
+    // cover the primary monitor — a full-screen dimmed modal pull-down
     if let Ok(Some(mon)) = win.primary_monitor() {
-        let sz = mon.size();
-        let w = 560.0 * mon.scale_factor();
-        let x = (((sz.width as f64) - w) / 2.0).max(0.0);
-        let _ = win.set_position(PhysicalPosition::new(x, 0.0));
+        let sz = *mon.size();
+        let _ = win.set_position(PhysicalPosition::new(0, 0));
+        let _ = win.set_size(PhysicalSize::new(sz.width, sz.height));
     }
     let _ = win.show();
     let _ = win.set_focus();

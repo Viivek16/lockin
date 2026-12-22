@@ -1,6 +1,7 @@
 mod config;
 mod guard;
 mod history;
+mod installed;
 mod schedule;
 mod watcher;
 
@@ -35,7 +36,7 @@ pub fn run() {
             config::get_config,
             config::save_config,
             history::get_history,
-            watcher::list_running_processes,
+            watcher::list_apps,
             watcher::grant_unlock,
             watcher::lock_now,
             watcher::claim_reward,

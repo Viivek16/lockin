@@ -169,15 +169,22 @@ export function DropOverlay() {
   };
 
   return (
-    <div className="pointer-events-none fixed left-1/2 top-0 z-[100] w-[520px] max-w-[94vw] -translate-x-1/2">
-      <AnimatePresence>
-        {active && (
+    <AnimatePresence>
+      {active && (
+        <motion.div
+          className="fixed inset-0 z-[100] flex items-start justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <div className="absolute inset-0 bg-black/60" />
           <motion.div
-            initial={{ y: "-100%", opacity: 0.4 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "-104%", opacity: 0 }}
+            initial={{ y: "-100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "-104%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
-            className="pointer-events-auto overflow-hidden rounded-b-[22px] border border-white/10 border-t-0 bg-[#0c0d10]/97 px-7 pb-5 pt-7 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.85)] ring-1 ring-black/40"
+            className="relative w-[520px] max-w-[92vw] overflow-hidden rounded-b-[22px] border border-white/10 border-t-0 bg-[#0d0e13] px-7 pb-5 pt-7 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.9)]"
           >
             {step === "win" ? (
               <motion.div
@@ -302,8 +309,8 @@ export function DropOverlay() {
               </>
             )}
           </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
