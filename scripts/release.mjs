@@ -40,8 +40,9 @@ run("npm run tauri build", {
 
 // 3. locate the NSIS installer + its signature
 const nsis = join(root, "src-tauri/target/release/bundle/nsis");
-const setup = readdirSync(nsis).find((f) => f.endsWith("-setup.exe"));
-if (!setup) throw new Error("no -setup.exe found in " + nsis);
+// match THIS version — stale bundles from older builds linger in the dir
+const setup = readdirSync(nsis).find((f) => f.includes(version) && f.endsWith("-setup.exe"));
+if (!setup) throw new Error(`no ${version} -setup.exe found in ${nsis}`);
 const signature = readFileSync(join(nsis, setup + ".sig"), "utf8").trim();
 
 // 4. write the manifest the app checks on launch
