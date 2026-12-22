@@ -314,12 +314,7 @@ function AddApp({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && query.trim()) {
-              add(query.trim().endsWith(".exe") ? query.trim() : `${query.trim()}.exe`);
-            }
-          }}
-          placeholder="Search running apps, or type an .exe + Enter"
+          placeholder="Search your running apps…"
           className="mb-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-violet-400/60"
         />
         <ul className="max-h-40 overflow-y-auto pr-1">
@@ -334,6 +329,13 @@ function AddApp({
               </button>
             </li>
           ))}
+          {filtered.length === 0 && (
+            <li className="px-3 py-2 text-sm text-white/40">
+              {query
+                ? `No running app matches “${query}”. Open the app, then it'll show up here.`
+                : "No running apps found."}
+            </li>
+          )}
         </ul>
       </Glass>
     </motion.div>

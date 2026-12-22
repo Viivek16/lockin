@@ -135,14 +135,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search running apps, or type an .exe to add…"
+                    placeholder="Search your running apps…"
                     className="mb-3 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-400/60"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && query.trim()) {
-                        addApp(query.trim().endsWith(".exe") ? query.trim() : `${query.trim()}.exe`);
-                        setQuery("");
-                      }
-                    }}
                   />
                   {picked.length > 0 && (
                     <div className="mb-3 flex flex-wrap gap-2">
@@ -172,7 +166,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                     ))}
                     {filtered.length === 0 && (
                       <li className="px-3 py-2 text-sm text-white/40">
-                        No matches. Press Enter to add "{query}".
+                        {query
+                          ? `No running app matches “${query}”. Open the app, then it'll show up here.`
+                          : "No running apps found."}
                       </li>
                     )}
                   </motion.ul>
