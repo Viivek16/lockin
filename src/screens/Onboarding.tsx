@@ -19,7 +19,7 @@ interface Draft {
   id: string;
   name: string;
   exe: string;
-  reason: string;
+  reasons: string[];
 }
 
 const WALLS: { id: WallType; label: string; blurb: string }[] = [
@@ -61,8 +61,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     const nm = (name ?? exe).replace(/\.exe$/i, "");
     const id = slug(exe) || slug(nm);
     if (!exe || picked.some((p) => p.id === id)) return;
-    setPicked((prev) => [...prev, { id, name: nm, exe, reason: "" }]);
+    setPicked((prev) => [...prev, { id, name: nm, exe, reasons: [] }]);
   };
+  const addReason = (id: string, r: string) =>
+    setPicked((prev) => prev.map((x) => (x.id === id ? { ...x, reasons: [...x.reasons, r] } : x)));
+  const removeReason = (id: string, i: number) =>
+    setPicked((prev) =>
+      prev.map((x) => (x.id === id ? { ...x, reasons: x.reasons.filter((_, j) => j !== i) } : x)),
+    );
   const removeApp = (id: string) => setPicked((p) => p.filter((x) => x.id !== id));
   const toggleDay = (d: string) =>
     setDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
@@ -77,10 +83,37 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     return true;
   };
 
+  const goBack = () => setStep((s) => Math.max(0, s - 1));
+  const goNext = () => {
+    if (!canNext()) return;
+    if (step < 3) setStep((s) => s + 1);
+    else finish();
+  };
+
+  // Enter advances (when required fields pass); ←/→ step while not typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      const typing = el?.tagName === "INPUT" || el?.tagName === "TEXTAREA";
+      if (e.key === "Enter" && !typing) goNext();
+      else if (e.key === "ArrowRight" && !typing) goNext();
+      else if (e.key === "ArrowLeft" && !typing) goBack();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const enterNext = (e: { key: string }) => e.key === "Enter" && goNext();
+
   const finish = async () => {
     setSaving(true);
     const blocked = [{ days, start, end }];
-    const apps: AppLock[] = picked.map((p) => ({ ...p, blocked }));
+    const apps: AppLock[] = picked.map((p) => ({
+      id: p.id,
+      name: p.name,
+      exe: p.exe,
+      reason: p.reasons.join(" · "),
+      blocked,
+    }));
     const cfg: Config = {
       version: 1,
       onboarded: true,
@@ -137,6 +170,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      if (query.trim() && filtered[0]) addApp(filtered[0].exe, filtered[0].name);
+                      else goNext();
+                    }}
                     placeholder="Search your running apps…"
                     className="mb-3 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-400/60"
                   />
@@ -181,22 +219,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <div>
                   <h2 className="mb-1 text-2xl font-semibold">Why are you locking these?</h2>
                   <p className="mb-4 text-sm text-white/55">
-                    You'll see these words every time you try to break in.
+                    Add a reason, comma or Enter to pin it. You'll see these every time you break in.
                   </p>
-                  <div className="flex max-h-72 flex-col gap-3 overflow-y-auto pr-1">
-                    {picked.map((p, i) => (
+                  <div className="flex max-h-72 flex-col gap-4 overflow-y-auto pr-1">
+                    {picked.map((p) => (
                       <div key={p.id}>
-                        <label className="mb-1 block text-sm font-medium">{p.name}</label>
-                        <textarea
-                          value={p.reason}
-                          onChange={(e) =>
-                            setPicked((prev) =>
-                              prev.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)),
-                            )
-                          }
-                          placeholder="e.g. Finish work first. Stop throwing ranked at 2pm."
-                          rows={2}
-                          className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-400/60"
+                        <label className="mb-1.5 block text-sm font-medium">{p.name}</label>
+                        <ReasonField
+                          reasons={p.reasons}
+                          onAdd={(r) => addReason(p.id, r)}
+                          onRemove={(i) => removeReason(p.id, i)}
+                          onEnter={goNext}
                         />
                       </div>
                     ))}
@@ -241,6 +274,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                         type="password"
                         value={password2}
                         onChange={(e) => setPassword2(e.target.value)}
+                        onKeyDown={enterNext}
                         placeholder="Confirm password"
                         className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none focus:border-violet-400/60"
                       />
@@ -303,6 +337,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                       type="time"
                       value={end}
                       onChange={(e) => setEnd(e.target.value)}
+                      onKeyDown={enterNext}
                       className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-violet-400/60"
                     />
                   </div>
@@ -323,7 +358,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {/* nav */}
         <div className="mt-6 flex items-center justify-between">
           <button
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            onClick={goBack}
             className={`rounded-xl px-4 py-2 text-sm text-white/60 hover:text-white ${
               step === 0 ? "invisible" : ""
             }`}
@@ -333,7 +368,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step < 3 ? (
             <button
               disabled={!canNext()}
-              onClick={() => setStep((s) => s + 1)}
+              onClick={goNext}
               className="rounded-xl bg-violet-500/80 px-6 py-2 text-sm font-medium transition enabled:hover:bg-violet-500 disabled:opacity-40"
             >
               Next →
@@ -350,5 +385,64 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
       </Glass>
     </main>
+  );
+}
+
+/** One-line reason entry: comma or Enter pins the text as a bullet. */
+function ReasonField({
+  reasons,
+  onAdd,
+  onRemove,
+  onEnter,
+}: {
+  reasons: string[];
+  onAdd: (r: string) => void;
+  onRemove: (i: number) => void;
+  onEnter: () => void;
+}) {
+  const [text, setText] = useState("");
+  return (
+    <div>
+      {reasons.length > 0 && (
+        <ul className="mb-2 flex flex-col gap-1">
+          {reasons.map((r, i) => (
+            <li
+              key={i}
+              className="flex items-center gap-2 rounded-md bg-white/5 px-2.5 py-1.5 text-sm"
+            >
+              <span className="text-violet-300">•</span>
+              <span className="flex-1 break-words">{r}</span>
+              <button
+                type="button"
+                onClick={() => onRemove(i)}
+                className="shrink-0 text-white/35 hover:text-white"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        value={text}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v.endsWith(",")) {
+            const t = v.slice(0, -1).trim();
+            if (t) onAdd(t);
+            setText("");
+          } else setText(v);
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          const t = text.trim();
+          if (t) onAdd(t);
+          setText("");
+          onEnter();
+        }}
+        placeholder="e.g. Finish work first"
+        className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-violet-400/60"
+      />
+    </div>
   );
 }
