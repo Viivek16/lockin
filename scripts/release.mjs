@@ -8,6 +8,7 @@ import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const REPO = "Viivek16/lockin";
 const version = process.argv[2];
@@ -17,7 +18,7 @@ if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(1);
 }
 
-const root = new URL("..", import.meta.url).pathname.replace(/^\/(\w:)/, "$1");
+const root = fileURLToPath(new URL("..", import.meta.url));
 const run = (cmd, env) =>
   execSync(cmd, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } });
 const sub = (file, re, val) => {
