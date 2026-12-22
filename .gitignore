@@ -15,3 +15,4 @@ src-tauri/target/
 .idea/
 .DS_Store
 Thumbs.db
+latest.json

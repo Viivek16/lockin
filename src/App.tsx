@@ -4,6 +4,7 @@ import { Config, getConfig, inTauri } from "./lib/config";
 import { Onboarding } from "./screens/Onboarding";
 import { Dashboard } from "./screens/Dashboard";
 import { DropOverlay } from "./screens/DropOverlay";
+import { UpdateBanner } from "./components/UpdateBanner";
 
 const EMPTY: Config = {
   version: 1,
@@ -45,6 +46,7 @@ function App() {
 
   return (
     <>
+      <UpdateBanner />
       {body}
       {!inTauri() && (
         <>
